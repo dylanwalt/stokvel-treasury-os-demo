@@ -1,0 +1,17 @@
+{
+  "name": "Stokvel Treasury OS",
+  "short_name": "Treasury OS",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#FAF7ED",
+  "theme_color": "#0F766E",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
