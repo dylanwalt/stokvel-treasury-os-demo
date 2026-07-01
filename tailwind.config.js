@@ -4,21 +4,21 @@ export default {
   theme: {
     extend: {
       colors: {
-        background: '#FAF7ED',
-        surface: '#FFFFFF',
-        text: '#1F2937',
-        mutedText: '#6B7280',
-        border: '#E5E7EB',
-        primary: '#0F766E',
-        primaryDark: '#064E3B',
-        accent: '#F59E0B',
-        success: '#15803D',
-        warning: '#D97706',
-        danger: '#B91C1C',
+        background: '#060806',
+        surface: '#0E110E',
+        text: '#F3F7E8',
+        mutedText: '#98A38D',
+        border: '#243024',
+        primary: '#B7FF2A',
+        primaryDark: '#8AE600',
+        accent: '#FFD400',
+        success: '#7DFF6A',
+        warning: '#FFD84D',
+        danger: '#FF667A',
       },
       boxShadow: {
-        soft: '0 20px 48px rgba(31, 41, 55, 0.08)',
-        frame: '0 26px 70px rgba(31, 41, 55, 0.12)',
+        soft: '0 20px 48px rgba(183, 255, 42, 0.10)',
+        frame: '0 26px 70px rgba(0, 0, 0, 0.42)',
       },
       borderRadius: {
         '3xl': '1.5rem',
@@ -27,6 +27,7 @@ export default {
       fontFamily: {
         sans: [
           'Aptos',
+          'Trebuchet MS',
           'Segoe UI',
           'system-ui',
           'sans-serif',

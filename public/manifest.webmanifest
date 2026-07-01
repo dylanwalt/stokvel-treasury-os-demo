@@ -1,11 +1,11 @@
 {
-  "name": "Stokvel Treasury OS",
-  "short_name": "Treasury OS",
+  "name": "Stockfile Manager",
+  "short_name": "Stockfile",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
-  "background_color": "#FAF7ED",
-  "theme_color": "#0F766E",
+  "background_color": "#060806",
+  "theme_color": "#B7FF2A",
   "icons": [
     {
       "src": "icon.svg",

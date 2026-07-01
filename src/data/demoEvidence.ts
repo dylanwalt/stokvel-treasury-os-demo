@@ -125,3 +125,54 @@ export const rotatingEvidence: EvidenceItem[] = [
     status: 'live',
   },
 ];
+
+export const funeralEvidence: EvidenceItem[] = [
+  {
+    id: 'funeral-evidence-constitution',
+    title: 'Funeral group rules',
+    category: 'Rules',
+    description: 'Cover amount, grace period, and payout sequence stored together.',
+    date: '01 Nov',
+    status: 'locked',
+  },
+  {
+    id: 'funeral-evidence-member-snapshot',
+    title: 'Member list snapshot',
+    category: 'People',
+    description: '8 members with references, payment methods, and roles.',
+    date: '14 Nov',
+    status: 'locked',
+  },
+  {
+    id: 'funeral-evidence-payout-request',
+    title: 'Payout approval request',
+    category: 'Payouts',
+    description: 'Funeral cover request ready for the leader and signatories.',
+    date: '14 Nov',
+    status: 'live',
+  },
+  {
+    id: 'funeral-evidence-payout-authorised',
+    title: 'Payout authorisation',
+    category: 'Payouts',
+    description: 'Approval record for the family support payout.',
+    date: '14 Nov',
+    status: 'live',
+  },
+  {
+    id: 'funeral-evidence-payout-completed',
+    title: 'Bank transfer confirmation',
+    category: 'Payouts',
+    description: 'Manual transfer confirmation for the funeral support case.',
+    date: '14 Nov',
+    status: 'live',
+  },
+  {
+    id: 'funeral-evidence-statement-preview',
+    title: 'Statement preview',
+    category: 'Exports',
+    description: 'PDF summary for the funeral cover committee.',
+    date: '14 Nov',
+    status: 'live',
+  },
+];

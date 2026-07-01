@@ -1,4 +1,10 @@
-export type GroupType = 'grocery' | 'rotating';
+export type GroupType = 'grocery' | 'rotating' | 'funeral';
+
+export type PaymentMethod = 'cash' | 'eft' | 'e-wallet';
+
+export type TimelineChannel = 'WhatsApp' | 'Ledger' | 'Bank';
+
+export type TimelineTone = 'success' | 'warning' | 'neutral';
 
 export type AppRole = 'treasurer' | 'member' | 'signatory';
 
@@ -43,6 +49,7 @@ export interface Member {
   amount: number;
   status: MemberStatus;
   lastPaymentDate?: string;
+  lastPaymentMethod?: PaymentMethod;
   history: ContributionHistoryItem[];
   reminderCount: number;
   note?: string;
@@ -56,11 +63,22 @@ export interface PaymentEvent {
   source: string;
   bank: string;
   status: PaymentStatus;
+  method?: PaymentMethod;
   memberId?: string;
   suggestedMemberId?: string;
   confidence?: string;
   note?: string;
   evidenceId?: string;
+}
+
+export interface LeaderTimelineItem {
+  id: string;
+  date: string;
+  title: string;
+  detail: string;
+  channel: TimelineChannel;
+  tone: TimelineTone;
+  memberId?: string;
 }
 
 export interface PayoutApproval {
@@ -132,6 +150,8 @@ export interface DemoGroup {
   disputes: Dispute[];
   evidence: EvidenceItem[];
   groupNote: string;
+  leaderTimeline: LeaderTimelineItem[];
+  shortfallPlaybook: string[];
   treasurerMemberId: string;
   signatoryMemberIds: string[];
   memberLinkMemberId: string;
@@ -172,6 +192,6 @@ export interface DemoState {
   publicMemberId: string;
   helpOpen: boolean;
   toast: ToastState | null;
-  activePreset: 'grocery' | 'rotating';
+  activePreset: 'grocery' | 'rotating' | 'funeral';
   group: DemoGroup;
 }

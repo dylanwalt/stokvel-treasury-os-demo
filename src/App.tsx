@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+﻿import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   AppShell,
+  MoneyCard,
   PrimaryButton,
   SecondaryButton,
   SectionCard,
@@ -16,12 +17,22 @@ import {
   getPendingPayments,
 } from './lib/selectors';
 import { useDemo } from './state/demoStore';
-import type { AppRole, DemoGroup, Dispute, Member, PayoutApproval, PayoutRequest, Screen } from './types';
+import type {
+  AppRole,
+  DemoGroup,
+  Dispute,
+  LeaderTimelineItem,
+  Member,
+  PaymentMethod,
+  PayoutApproval,
+  PayoutRequest,
+  Screen,
+} from './types';
 
 const DEMO_OTP = '2468';
 
 const fieldClass =
-  'w-full rounded-2xl border border-border bg-white px-4 py-3 text-base text-text outline-none placeholder:text-mutedText focus:border-primary focus:ring-2 focus:ring-primary/10';
+  'w-full rounded-2xl border border-border bg-surface px-4 py-3 text-base text-text outline-none placeholder:text-mutedText focus:border-primary focus:ring-2 focus:ring-primary/10';
 
 const textAreaClass = `${fieldClass} min-h-28 resize-none`;
 
@@ -35,6 +46,10 @@ function App() {
     completeSetup,
     showToast,
     clearToast,
+    markMemberPaid,
+    sendReminder,
+    addMember,
+    removeMember,
     submitPayoutRequest,
     recordPayoutDecision,
     markTransferDone,
@@ -132,6 +147,10 @@ function App() {
       pendingPaymentCount={pendingPayments.length}
       payout={payout}
       openDisputes={state.group.disputes.filter((item) => item.status === 'open')}
+      onMarkMemberPaid={(memberId, method) => markMemberPaid(memberId, method)}
+      onSendReminder={(memberId) => sendReminder(memberId)}
+      onAddMember={(draft) => addMember(draft)}
+      onRemoveMember={(memberId) => removeMember(memberId)}
       onOpenPayout={() => setScreen('payout-approval')}
       onEditGroup={() => setScreen('setup')}
       onReset={handleResetDemo}
@@ -226,29 +245,34 @@ function LandingScreen({
       <div className="flex-1 space-y-6">
         <div className="space-y-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-primary">
-            Stokvel Treasury OS
+            Stockfile Manager
           </p>
           <h1 className="max-w-[20ch] text-4xl font-semibold tracking-tight text-text">
-            Your group&apos;s money never leaves your bank.
+            Leader-first stockfile control.
           </h1>
           <p className="max-w-[28rem] text-sm leading-6 text-mutedText">
-            We help stokvel treasurers keep clean records, match payments, and approve payouts without
-            changing how the group banks.
+            Keep members, confirmations, WhatsApp reminders, and shortfalls in one place. The app
+            never holds your money and never changes how the group already pays.
           </p>
+          <div className="flex flex-wrap gap-2">
+            <StatusChip status="Grocery" />
+            <StatusChip status="Savings" />
+            <StatusChip status="Funeral" />
+          </div>
         </div>
 
-        <SectionCard className="space-y-3 bg-white/95">
+        <SectionCard className="space-y-3 bg-surface/95">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">
-            How it works
+            What the leader sees
           </p>
           <div className="space-y-2 text-sm leading-6 text-text">
-            <p>We do not hold your money.</p>
-            <p>We do not access your bank account.</p>
-            <p>We do not sell member information.</p>
+            <p>Confirm payments by hand for cash, EFT, or e-wallet.</p>
+            <p>Send WhatsApp reminders before the due date.</p>
+            <p>See a month-by-month timeline of what changed and when.</p>
           </div>
         </SectionCard>
 
-        <div className="rounded-3xl border border-primary/15 bg-white px-4 py-4 shadow-soft">
+        <div className="rounded-3xl border border-primary/25 bg-surface px-4 py-4 shadow-soft">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
             Need help?
           </p>
@@ -257,10 +281,10 @@ function LandingScreen({
       </div>
 
       <PrimaryButton onClick={onEnter} className="w-full">
-        See the demo
+        Open the leader demo
       </PrimaryButton>
       <p className="mt-3 text-xs leading-5 text-mutedText">
-        Built for grocery stokvels and savings clubs.
+        Built for grocery stokvels, savings circles, and funeral groups.
       </p>
       <div className="mt-4 flex items-center justify-between gap-3 text-[11px] leading-5 text-mutedText">
         <span>Need help? WhatsApp Benny Rufaro.</span>
@@ -308,14 +332,14 @@ function LoginScreen({
 
   return (
     <PageShell
-      eyebrow="Stokvel Treasury OS"
+      eyebrow="Leader access"
       title="Log in"
-      subtitle="Phone number and OTP. Same screen for everyone."
+      subtitle="Phone number and OTP for the group leader or treasurer."
       onBack={onBack}
       onReset={onReset}
     >
       <form className="space-y-4" onSubmit={handleSubmit}>
-        <SectionCard className="space-y-4 bg-white">
+        <SectionCard className="space-y-4 bg-surface">
           <div className="space-y-2">
             <label className="text-sm font-semibold text-text" htmlFor="phone">
               Phone number
@@ -346,7 +370,7 @@ function LoginScreen({
               placeholder="2468"
             />
           </div>
-          <p className="text-xs leading-5 text-mutedText">Use code 2468.</p>
+          <p className="text-xs leading-5 text-mutedText">Use code 2468 for the demo.</p>
           {error ? <p className="text-sm font-medium text-danger">{error}</p> : null}
         </SectionCard>
 
@@ -355,7 +379,7 @@ function LoginScreen({
         </PrimaryButton>
       </form>
       <p className="mt-3 text-xs leading-5 text-mutedText">
-        The system knows your role once you are in.
+        The system unlocks the leader dashboard after sign in.
       </p>
     </PageShell>
   );
@@ -440,7 +464,7 @@ function SetupScreen({
 
   return (
     <PageShell
-      eyebrow="Treasurer only"
+      eyebrow="Leader setup"
       title="Group setup"
       subtitle={subtitle}
       onBack={onBack}
@@ -452,7 +476,7 @@ function SetupScreen({
           current={step}
         />
 
-        <SectionCard className="space-y-4 bg-white">
+        <SectionCard className="space-y-4 bg-surface">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mutedText">
             Step {step}
           </p>
@@ -480,7 +504,7 @@ function SetupScreen({
                 className={`flex w-full items-center justify-between rounded-2xl border px-4 py-4 text-left transition ${
                   groupType === 'grocery'
                     ? 'border-primary bg-primary text-white'
-                    : 'border-border bg-white text-text'
+                    : 'border-border bg-surface text-text'
                 }`}
               >
                 <span className="text-base font-semibold">Grocery stokvel</span>
@@ -494,12 +518,26 @@ function SetupScreen({
                 className={`flex w-full items-center justify-between rounded-2xl border px-4 py-4 text-left transition ${
                   groupType === 'rotating'
                     ? 'border-primary bg-primary text-white'
-                    : 'border-border bg-white text-text'
+                    : 'border-border bg-surface text-text'
                 }`}
               >
                 <span className="text-base font-semibold">Savings club</span>
                 <span className={`text-xs font-medium ${groupType === 'rotating' ? 'text-white/80' : 'text-mutedText'}`}>
-                  Rotating
+                  Savings
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setGroupType('funeral')}
+                className={`flex w-full items-center justify-between rounded-2xl border px-4 py-4 text-left transition ${
+                  groupType === 'funeral'
+                    ? 'border-primary bg-primary text-white'
+                    : 'border-border bg-surface text-text'
+                }`}
+              >
+                <span className="text-base font-semibold">Funeral cover</span>
+                <span className={`text-xs font-medium ${groupType === 'funeral' ? 'text-white/80' : 'text-mutedText'}`}>
+                  Support
                 </span>
               </button>
             </div>
@@ -510,7 +548,7 @@ function SetupScreen({
               <label className="text-sm font-semibold text-text" htmlFor="contribution">
                 Monthly contribution
               </label>
-              <div className="flex items-center gap-3 rounded-2xl border border-border bg-white px-4">
+              <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-4">
                 <span className="text-base font-semibold text-mutedText">R</span>
                 <input
                   id="contribution"
@@ -602,6 +640,10 @@ function TreasurerDashboardScreen({
   pendingPaymentCount,
   payout,
   openDisputes,
+  onMarkMemberPaid,
+  onSendReminder,
+  onAddMember,
+  onRemoveMember,
   onOpenPayout,
   onEditGroup,
   onReset,
@@ -612,44 +654,130 @@ function TreasurerDashboardScreen({
   pendingPaymentCount: number;
   payout: PayoutRequest;
   openDisputes: Dispute[];
+  onMarkMemberPaid: (memberId: string, method: PaymentMethod) => void;
+  onSendReminder: (memberId: string) => void;
+  onAddMember: (draft: { name: string; amount: number; method: PaymentMethod }) => void;
+  onRemoveMember: (memberId: string) => void;
   onOpenPayout: () => void;
   onEditGroup: () => void;
   onReset: () => void;
   showEditGroup: boolean;
 }) {
+  const defaultMemberId =
+    group.members.find((member) => member.status !== 'paid')?.id ?? group.members[0]?.id ?? '';
+  const [selectedMemberId, setSelectedMemberId] = useState(defaultMemberId);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
+    group.members.find((member) => member.id === defaultMemberId)?.lastPaymentMethod ?? 'cash'
+  );
+  const [newMemberName, setNewMemberName] = useState('');
+  const [newMemberAmount, setNewMemberAmount] = useState(String(group.monthlyContribution));
+  const [newMemberMethod, setNewMemberMethod] = useState<PaymentMethod>('cash');
+
+  useEffect(() => {
+    setSelectedMemberId(defaultMemberId);
+    setPaymentMethod(
+      group.members.find((member) => member.id === defaultMemberId)?.lastPaymentMethod ?? 'cash'
+    );
+    setNewMemberName('');
+    setNewMemberAmount(String(group.monthlyContribution));
+    setNewMemberMethod('cash');
+  }, [defaultMemberId, group.id, group.monthlyContribution, group.members]);
+
+  useEffect(() => {
+    if (selectedMemberId && !group.members.some((member) => member.id === selectedMemberId)) {
+      setSelectedMemberId(defaultMemberId);
+    }
+  }, [defaultMemberId, group.members, selectedMemberId]);
+
+  useEffect(() => {
+    const selected = group.members.find((member) => member.id === selectedMemberId);
+    if (selected?.lastPaymentMethod) {
+      setPaymentMethod(selected.lastPaymentMethod);
+    }
+  }, [group.members, selectedMemberId]);
+
   const paidMembers = group.members.filter((member) => member.status === 'paid');
   const waitingMembers = group.members.filter((member) => member.status === 'waiting');
   const arrearsMembers = group.members.filter((member) => member.status === 'arrears');
-  const attentionText =
-    payout.status === 'draft'
-      ? 'Payout request still needs to be sent.'
-      : payout.status === 'pending'
-        ? 'Waiting for signatories.'
-        : payout.status === 'authorised'
-          ? 'Ready for the bank app transfer.'
-          : payout.status === 'completed'
-            ? 'Transfer marked done.'
-            : 'Payout was rejected.';
+  const selectedMember = group.members.find((member) => member.id === selectedMemberId) ?? null;
+  const timelineItems = [...group.leaderTimeline].reverse();
+
+  const handleMarkPaid = () => {
+    if (!selectedMemberId) {
+      return;
+    }
+
+    onMarkMemberPaid(selectedMemberId, paymentMethod);
+  };
+
+  const handleAddMember = () => {
+    if (!newMemberName.trim()) {
+      return;
+    }
+
+    onAddMember({
+      name: newMemberName.trim(),
+      amount: Number(newMemberAmount) || group.monthlyContribution,
+      method: newMemberMethod,
+    });
+    setNewMemberName('');
+    setNewMemberAmount(String(group.monthlyContribution));
+    setNewMemberMethod('cash');
+  };
 
   return (
     <PageShell
-      eyebrow="Treasurer dashboard"
+      eyebrow="Leader dashboard"
       title={group.name}
       subtitle={`${group.month} · ${formatCount(counts.totalMembers, 'member')} · Due on the ${group.dueDay}th`}
       onReset={onReset}
     >
       <div className="space-y-4">
-        <SectionCard className="space-y-4 bg-white">
-          <div className="space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mutedText">
-              This month
-            </p>
-            <h2 className="text-4xl font-semibold tracking-tight text-text">
-              {counts.paidCount} of {counts.totalMembers} paid
-            </h2>
-            <p className="text-sm leading-6 text-mutedText">
-              Expected {formatRand(counts.expectedThisMonth)} · Received {formatRand(counts.receivedThisMonth)} · Still waiting {formatRand(counts.stillWaiting)}
-            </p>
+        <SectionCard className="space-y-4 bg-surface">
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-2">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mutedText">
+                This month
+              </p>
+              <h2 className="text-4xl font-semibold tracking-tight text-text">
+                {counts.paidCount} of {counts.totalMembers} confirmed
+              </h2>
+              <p className="max-w-[28rem] text-sm leading-6 text-mutedText">
+                {group.groupNote}
+              </p>
+            </div>
+            <div className="rounded-3xl border border-primary/20 bg-background px-4 py-3 text-right">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mutedText">
+                Needs checking
+              </p>
+              <p className="mt-2 text-lg font-semibold text-text">
+                {formatCount(pendingPaymentCount, 'payment')}
+              </p>
+              <p className="mt-1 text-xs text-mutedText">
+                {formatCount(openDisputes.length, 'open question')}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <MoneyCard
+              label="Expected"
+              amount={counts.expectedThisMonth}
+              hint="What the group should collect"
+              tone="primary"
+            />
+            <MoneyCard
+              label="Received"
+              amount={counts.receivedThisMonth}
+              hint="Confirmed by the leader"
+              tone="success"
+            />
+            <MoneyCard
+              label="Still waiting"
+              amount={counts.stillWaiting}
+              hint="Shortfall or arrears"
+              tone="warning"
+            />
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -661,47 +789,269 @@ function TreasurerDashboardScreen({
 
           <div className="rounded-3xl border border-border bg-background p-4">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mutedText">
-              Next payout
+              Next event
             </p>
             <p className="mt-2 text-lg font-semibold text-text">{group.nextEvent}</p>
-            <p className="mt-1 text-sm leading-6 text-mutedText">Bank details stay read only.</p>
+            <p className="mt-1 text-sm leading-6 text-mutedText">
+              The app only records the decision. The money stays with the group.
+            </p>
           </div>
 
           {showEditGroup ? (
             <SecondaryButton onClick={onEditGroup} className="w-full">
-              Edit group
+              Edit group setup
             </SecondaryButton>
           ) : null}
         </SectionCard>
 
-        <SectionCard className="space-y-3 bg-white">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">Members</p>
+        <SectionCard className="space-y-4 bg-surface">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mutedText">
+                Leader tools
+              </p>
+              <h3 className="text-xl font-semibold tracking-tight text-text">
+                Tick payments and add members
+              </h3>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-text" htmlFor="confirm-member">
+                Choose member
+              </label>
+              <select
+                id="confirm-member"
+                className={fieldClass}
+                value={selectedMemberId}
+                onChange={(event) => setSelectedMemberId(event.target.value)}
+              >
+                {group.members.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.name} · {member.reference}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs leading-5 text-mutedText">
+                {selectedMember
+                  ? `Selected ${selectedMember.name}${selectedMember.lastPaymentMethod ? ` · last paid via ${selectedMember.lastPaymentMethod}` : ''}`
+                  : 'Pick the person first.'}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
+              <select
+                className={fieldClass}
+                value={paymentMethod}
+                onChange={(event) => setPaymentMethod(event.target.value as PaymentMethod)}
+              >
+                <option value="cash">Cash</option>
+                <option value="eft">EFT</option>
+                <option value="e-wallet">E-wallet</option>
+              </select>
+              <PrimaryButton onClick={handleMarkPaid}>Tick paid</PrimaryButton>
+            </div>
+
+            <div className="space-y-2 rounded-3xl border border-border bg-background p-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">
+                Add member
+              </p>
+              <input
+                className={fieldClass}
+                value={newMemberName}
+                onChange={(event) => setNewMemberName(event.target.value)}
+                placeholder="Member name"
+              />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <input
+                  className={fieldClass}
+                  inputMode="numeric"
+                  value={newMemberAmount}
+                  onChange={(event) => setNewMemberAmount(event.target.value)}
+                  placeholder={`R${group.monthlyContribution}`}
+                />
+                <select
+                  className={fieldClass}
+                  value={newMemberMethod}
+                  onChange={(event) => setNewMemberMethod(event.target.value as PaymentMethod)}
+                >
+                  <option value="cash">Cash</option>
+                  <option value="eft">EFT</option>
+                  <option value="e-wallet">E-wallet</option>
+                </select>
+              </div>
+              <PrimaryButton onClick={handleAddMember} className="w-full">
+                Add member
+              </PrimaryButton>
+            </div>
+          </div>
+        </SectionCard>
+
+        <SectionCard className="space-y-3 bg-surface">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mutedText">
+                Members
+              </p>
+              <h3 className="text-xl font-semibold tracking-tight text-text">
+                People and payment state
+              </h3>
+            </div>
+            <p className="text-xs leading-5 text-mutedText">
+              {formatCount(paidMembers.length, 'paid')} · {formatCount(waitingMembers.length, 'waiting')} · {formatCount(arrearsMembers.length, 'arrears')}
+            </p>
+          </div>
           <div className="space-y-2">
             {group.members.map((member) => (
-              <CompactMemberRow key={member.id} member={member} />
+              <LeaderMemberRow
+                key={member.id}
+                member={member}
+                onReminder={() => onSendReminder(member.id)}
+                onRemove={() => onRemoveMember(member.id)}
+                canRemove={member.id !== group.treasurerMemberId}
+              />
             ))}
           </div>
-          <p className="text-xs leading-5 text-mutedText">
-            {formatCount(paidMembers.length, 'paid')} · {formatCount(waitingMembers.length, 'waiting')} · {formatCount(arrearsMembers.length, 'arrears')}
-          </p>
         </SectionCard>
 
-        <SectionCard className="space-y-3 bg-white">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">
-            Attention
-          </p>
-          <div className="space-y-2 text-sm leading-6 text-text">
-            <p>{formatCount(pendingPaymentCount, 'payment')} need checking.</p>
-            <p>{attentionText}</p>
-            <p>{formatCount(openDisputes.length, 'open dispute')}</p>
+        <SectionCard className="space-y-3 bg-surface">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mutedText">
+                WhatsApp timeline
+              </p>
+              <h3 className="text-xl font-semibold tracking-tight text-text">
+                Messages and acknowledgements
+              </h3>
+            </div>
+            <p className="text-xs leading-5 text-mutedText">30 days</p>
+          </div>
+          <div className="space-y-3">
+            {timelineItems.map((item) => (
+              <LeaderTimelineRow
+                key={item.id}
+                item={item}
+                member={item.memberId ? getMemberById(group, item.memberId) : undefined}
+              />
+            ))}
           </div>
         </SectionCard>
 
-        <PrimaryButton onClick={onOpenPayout} className="w-full">
-          Open payout
-        </PrimaryButton>
+        <SectionCard className="space-y-3 bg-surface">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">
+            If the amount is short
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {group.shortfallPlaybook.map((step) => (
+              <span
+                key={step}
+                className="rounded-full border border-border bg-background px-3 py-2 text-xs leading-5 text-text"
+              >
+                {step}
+              </span>
+            ))}
+          </div>
+          <div className="rounded-3xl border border-border bg-background p-4 text-sm leading-6 text-text">
+            The leader makes the call, the group keeps the rule, and the app records what happened.
+          </div>
+        </SectionCard>
+
+        <SectionCard className="space-y-3 bg-surface">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">
+            Payouts and questions
+          </p>
+          <div className="space-y-2 text-sm leading-6 text-text">
+            <p>
+              {pendingPaymentCount} payment{pendingPaymentCount === 1 ? '' : 's'} still need checking.
+            </p>
+            <p>
+              {openDisputes.length} open question{openDisputes.length === 1 ? '' : 's'} on record.
+            </p>
+            <p>The next bank transfer stays outside the app until the leader is ready.</p>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <SecondaryButton onClick={onOpenPayout}>Review payout</SecondaryButton>
+            <PrimaryButton onClick={onOpenPayout}>Open payout</PrimaryButton>
+          </div>
+        </SectionCard>
       </div>
     </PageShell>
+  );
+}
+
+function LeaderMemberRow({
+  member,
+  onReminder,
+  onRemove,
+  canRemove,
+}: {
+  member: Member;
+  onReminder: () => void;
+  onRemove: () => void;
+  canRemove: boolean;
+}) {
+  return (
+    <div className="rounded-3xl border border-border bg-background px-4 py-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-text">{member.name}</p>
+          <p className="mt-1 text-xs text-mutedText">{member.reference}</p>
+          <p className="mt-2 text-xs leading-5 text-mutedText">
+            {member.role} · {member.phone}
+          </p>
+          {member.note ? <p className="mt-1 text-xs leading-5 text-text">{member.note}</p> : null}
+        </div>
+        <div className="text-right">
+          <StatusChip status={memberStatusLabel(member.status)} />
+          <p className="mt-2 text-xs text-mutedText">{formatRand(member.amount)}</p>
+          <p className="mt-1 text-xs text-mutedText">
+            {member.lastPaymentMethod ? `Last ${member.lastPaymentMethod.replace('-', ' ').toUpperCase()}` : 'Waiting'}
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <SecondaryButton onClick={onReminder} className="px-3 py-2 text-xs">
+          WhatsApp reminder
+        </SecondaryButton>
+        {canRemove ? (
+          <SecondaryButton onClick={onRemove} className="px-3 py-2 text-xs">
+            Remove
+          </SecondaryButton>
+        ) : (
+          <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-2 text-xs font-semibold text-primary">
+            Leader
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function LeaderTimelineRow({
+  item,
+  member,
+}: {
+  item: LeaderTimelineItem;
+  member?: Member;
+}) {
+  return (
+    <div className="rounded-3xl border border-border bg-background px-4 py-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mutedText">
+            {item.date}
+          </p>
+          <h4 className="mt-1 text-sm font-semibold text-text">{item.title}</h4>
+          <p className="mt-1 text-sm leading-6 text-mutedText">{item.detail}</p>
+          {member ? <p className="mt-2 text-xs text-text">{member.name} · {member.reference}</p> : null}
+        </div>
+        <StatusChip status={item.tone === 'success' ? 'Approved' : item.tone === 'warning' ? 'Pending' : 'Neutral'} />
+      </div>
+      <div className="mt-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-mutedText">
+        <span>{item.channel}</span>
+      </div>
+    </div>
   );
 }
 
@@ -721,16 +1071,23 @@ function MemberViewScreen({
   onReset: () => void;
 }) {
   const firstName = member.name.split(' ')[0];
+  const paymentMethod = member.lastPaymentMethod
+    ? member.lastPaymentMethod.replace('-', ' ').toUpperCase()
+    : 'Not yet confirmed';
 
   return (
     <PageShell
       eyebrow={publicView ? 'Member link' : 'Member status'}
       title={`Hi ${firstName}`}
-      subtitle={publicView ? 'No login needed.' : 'Only your record is shown here.'}
+      subtitle={
+        publicView
+          ? 'No login needed. The leader can share this link on WhatsApp.'
+          : "Only your record and the leader's confirmations are shown here."
+      }
       onReset={onReset}
     >
       <div className="space-y-4">
-        <SectionCard className="space-y-3 bg-white">
+        <SectionCard className="space-y-3 bg-surface">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">
             Your contribution
           </p>
@@ -742,7 +1099,7 @@ function MemberViewScreen({
           </p>
         </SectionCard>
 
-        <SectionCard className="space-y-3 bg-white">
+        <SectionCard className="space-y-3 bg-surface">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">
             Reference
           </p>
@@ -752,7 +1109,35 @@ function MemberViewScreen({
           </SecondaryButton>
         </SectionCard>
 
-        <SectionCard className="space-y-3 bg-white">
+        <SectionCard className="space-y-3 bg-surface">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">
+            WhatsApp notice
+          </p>
+          <div className="space-y-2 text-sm leading-6 text-text">
+            <p>
+              {member.status === 'paid'
+                ? 'The leader has already sent the confirmation message.'
+                : 'A WhatsApp reminder is queued for this month.'}
+            </p>
+            <p>
+              {member.reminderCount > 0
+                ? `${member.reminderCount} reminder${member.reminderCount === 1 ? '' : 's'} already sent.`
+                : 'No reminders have been sent yet.'}
+            </p>
+          </div>
+        </SectionCard>
+
+        <SectionCard className="space-y-3 bg-surface">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">
+            Payment method
+          </p>
+          <p className="text-lg font-semibold text-text">{paymentMethod}</p>
+          <p className="text-sm leading-6 text-mutedText">
+            Cash, EFT, and e-wallet can all be logged by the leader.
+          </p>
+        </SectionCard>
+
+        <SectionCard className="space-y-3 bg-surface">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">
             Bank details
           </p>
@@ -763,7 +1148,7 @@ function MemberViewScreen({
           </div>
         </SectionCard>
 
-        <SectionCard className="space-y-3 bg-white">
+        <SectionCard className="space-y-3 bg-surface">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">
             Next payout
           </p>
@@ -773,7 +1158,7 @@ function MemberViewScreen({
           </p>
         </SectionCard>
 
-        <SectionCard className="space-y-3 bg-white">
+        <SectionCard className="space-y-3 bg-surface">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">
             History
           </p>
@@ -860,7 +1245,7 @@ function PayoutApprovalScreen({
       onReset={onReset}
     >
       <div className="space-y-4">
-        <SectionCard className="space-y-3 bg-white">
+        <SectionCard className="space-y-3 bg-surface">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">
             Request
           </p>
@@ -880,7 +1265,7 @@ function PayoutApprovalScreen({
           </div>
         </SectionCard>
 
-        <SectionCard className="space-y-3 bg-white">
+        <SectionCard className="space-y-3 bg-surface">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">
             Approvals
           </p>
@@ -892,7 +1277,7 @@ function PayoutApprovalScreen({
         </SectionCard>
 
         {sessionRole === 'signatory' && approval?.status === 'pending' ? (
-          <SectionCard className="space-y-3 bg-white">
+          <SectionCard className="space-y-3 bg-surface">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">
               Your decision
             </p>
@@ -920,7 +1305,7 @@ function PayoutApprovalScreen({
         ) : null}
 
         {sessionRole === 'signatory' && approval && approval.status !== 'pending' ? (
-          <SectionCard className="space-y-2 bg-white">
+          <SectionCard className="space-y-2 bg-surface">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">
               Your slot
             </p>
@@ -942,18 +1327,18 @@ function PayoutApprovalScreen({
               Mark transfer done
             </PrimaryButton>
           ) : payout.status === 'pending' ? (
-            <div className="rounded-3xl border border-border bg-white px-4 py-4 text-sm leading-6 text-mutedText">
+            <div className="rounded-3xl border border-border bg-surface px-4 py-4 text-sm leading-6 text-mutedText">
               Waiting for signatories.
             </div>
           ) : (
-            <div className="rounded-3xl border border-border bg-white px-4 py-4 text-sm leading-6 text-mutedText">
+            <div className="rounded-3xl border border-border bg-surface px-4 py-4 text-sm leading-6 text-mutedText">
               The request is closed.
             </div>
           )
         ) : null}
 
         {sessionRole === 'signatory' ? (
-          <div className="rounded-3xl border border-border bg-white px-4 py-4 text-sm leading-6 text-mutedText">
+          <div className="rounded-3xl border border-border bg-surface px-4 py-4 text-sm leading-6 text-mutedText">
             You still make the transfer in your own bank app.
           </div>
         ) : null}
@@ -992,7 +1377,7 @@ function DisputeScreen({
   if (!canSee) {
     return (
       <PageShell eyebrow="Dispute" title="Hidden" subtitle="This record is not yours." onReset={onReset}>
-        <SectionCard className="bg-white">
+        <SectionCard className="bg-surface">
           <p className="text-sm leading-6 text-mutedText">
             Only the treasurer and the people involved in this dispute can see it.
           </p>
@@ -1026,7 +1411,7 @@ function DisputeScreen({
       onReset={onReset}
     >
       <div className="space-y-4">
-        <SectionCard className="space-y-3 bg-white">
+        <SectionCard className="space-y-3 bg-surface">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">
             Issue
           </p>
@@ -1042,7 +1427,7 @@ function DisputeScreen({
           </div>
         </SectionCard>
 
-        <SectionCard className="space-y-3 bg-white">
+        <SectionCard className="space-y-3 bg-surface">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">
             Evidence
           </p>
@@ -1062,7 +1447,7 @@ function DisputeScreen({
           </div>
         </SectionCard>
 
-        <SectionCard className="space-y-3 bg-white">
+        <SectionCard className="space-y-3 bg-surface">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">
             Resolution
           </p>
@@ -1078,7 +1463,7 @@ function DisputeScreen({
         </SectionCard>
 
         {dispute.status === 'open' ? (
-          <SectionCard className="space-y-3 bg-white">
+          <SectionCard className="space-y-3 bg-surface">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mutedText">
               Your step
             </p>
@@ -1107,21 +1492,6 @@ function DisputeScreen({
         ) : null}
       </div>
     </PageShell>
-  );
-}
-
-function CompactMemberRow({ member }: { member: Member }) {
-  return (
-    <div className="flex items-start justify-between gap-3 rounded-2xl border border-border bg-background px-4 py-3">
-      <div className="min-w-0">
-        <p className="truncate text-sm font-semibold text-text">{member.name}</p>
-        <p className="mt-1 text-xs text-mutedText">{member.reference}</p>
-      </div>
-      <div className="text-right">
-        <StatusChip status={memberStatusLabel(member.status)} />
-        <p className="mt-2 text-xs text-mutedText">{formatRand(member.amount)}</p>
-      </div>
-    </div>
   );
 }
 
@@ -1308,3 +1678,6 @@ function resolveScreen(state: {
 }
 
 export default App;
+
+
+

@@ -4,18 +4,23 @@ import type { ReactNode } from 'react';
 import { groupPresets } from '../data/demoGroup';
 import type {
   AppRole,
+  ContributionHistoryItem,
   DemoGroup,
   DemoState,
   Dispute,
   Member,
+  MemberStatus,
+  PaymentMethod,
   PaymentEvent,
   PayoutRequest,
   Screen,
   SessionUser,
   SetupDraft,
+  LeaderTimelineItem,
 } from '../types';
+import { getMemberById } from '../lib/selectors';
 
-const STORAGE_KEY = 'stokvel-treasury-os-demo-v3';
+const STORAGE_KEY = 'stokvel-treasury-os-demo-v4';
 const DEMO_OTP = '2468';
 
 type PersistedState = Omit<DemoState, 'toast' | 'helpOpen'>;
@@ -30,6 +35,10 @@ type Action =
   | { type: 'SET_PUBLIC_MEMBER'; memberId: string }
   | { type: 'SET_TOAST'; toast: DemoState['toast'] }
   | { type: 'COMPLETE_SETUP'; draft: SetupDraft }
+  | { type: 'ADD_MEMBER'; draft: { name: string; amount: number; method: PaymentMethod } }
+  | { type: 'REMOVE_MEMBER'; memberId: string }
+  | { type: 'MARK_MEMBER_PAID'; memberId: string; method: PaymentMethod }
+  | { type: 'SEND_REMINDER'; memberId: string }
   | { type: 'RAISE_DISPUTE'; memberId?: string }
   | { type: 'MATCH_PAYMENT' }
   | { type: 'SUBMIT_PAYOUT_REQUEST' }
@@ -50,6 +59,10 @@ interface DemoContextValue {
   completeSetup: (draft: SetupDraft) => void;
   showToast: (message: string, tone?: NonNullable<DemoState['toast']>['tone']) => void;
   clearToast: () => void;
+  addMember: (draft: { name: string; amount: number; method: PaymentMethod }) => void;
+  removeMember: (memberId: string) => void;
+  markMemberPaid: (memberId: string, method: PaymentMethod) => void;
+  sendReminder: (memberId: string) => void;
   raiseDispute: (memberId?: string) => void;
   matchPayment: () => void;
   submitPayoutRequest: () => void;
@@ -130,19 +143,33 @@ function createStateFromPersisted(raw: Partial<PersistedState> | null): DemoStat
     return createDefaultState();
   }
 
+  const preset = (raw.activePreset && raw.activePreset in groupPresets ? raw.activePreset : 'grocery') as keyof typeof groupPresets;
+  const defaultGroup = cloneGroup(groupPresets[preset]);
+  const group = {
+    ...defaultGroup,
+    ...raw.group,
+    members: raw.group.members ?? defaultGroup.members,
+    payments: raw.group.payments ?? defaultGroup.payments,
+    payout: raw.group.payout ?? defaultGroup.payout,
+    disputes: raw.group.disputes ?? defaultGroup.disputes,
+    evidence: raw.group.evidence ?? defaultGroup.evidence,
+    leaderTimeline: raw.group.leaderTimeline ?? defaultGroup.leaderTimeline,
+    shortfallPlaybook: raw.group.shortfallPlaybook ?? defaultGroup.shortfallPlaybook,
+  } as DemoGroup;
+
   return {
     screen: isScreen(raw.screen) ? raw.screen : 'landing',
     session: raw.session ?? null,
     setupComplete: raw.setupComplete ?? false,
     setupStep: raw.setupStep ?? 1,
-    selectedMemberId: raw.selectedMemberId ?? defaultSelectedMember(raw.group),
-    selectedDisputeId: raw.selectedDisputeId ?? raw.group.disputes[0]?.id ?? '',
-    selectedPayoutId: raw.selectedPayoutId ?? raw.group.payout.id,
-    publicMemberId: raw.publicMemberId ?? raw.group.memberLinkMemberId,
+    selectedMemberId: raw.selectedMemberId ?? defaultSelectedMember(group),
+    selectedDisputeId: raw.selectedDisputeId ?? group.disputes[0]?.id ?? '',
+    selectedPayoutId: raw.selectedPayoutId ?? group.payout.id,
+    publicMemberId: raw.publicMemberId ?? group.memberLinkMemberId,
     helpOpen: false,
     toast: null,
-    activePreset: raw.activePreset ?? 'grocery',
-    group: raw.group,
+    activePreset: preset,
+    group,
   };
 }
 
@@ -178,16 +205,107 @@ function persistableState(state: DemoState): PersistedState {
   };
 }
 
-function statusForMember(member: Member): 'Paid' | 'Not yet confirmed' | 'In arrears' {
-  if (member.status === 'paid') {
+const HISTORY_MONTHS = ['August', 'September', 'October', 'November'] as const;
+const HISTORY_CONFIRMED_DATES = ['25 Aug', '25 Sep', '25 Oct'] as const;
+const CURRENT_CONFIRMATION_DATE = '14 Nov';
+
+function makeReference(groupPrefix: string, name: string, index: number): string {
+  const short = name.split(' ')[0].slice(0, 3).toUpperCase();
+  return `${groupPrefix}${short}${String(index).padStart(3, '0')}`;
+}
+
+function makePhone(index: number): string {
+  return `082 555 ${String(1000 + index).slice(-4)}`;
+}
+
+function statusForMemberStatus(status: MemberStatus): 'Paid' | 'Not yet confirmed' | 'In arrears' {
+  if (status === 'paid') {
     return 'Paid';
   }
 
-  if (member.status === 'waiting') {
+  if (status === 'waiting') {
     return 'Not yet confirmed';
   }
 
   return 'In arrears';
+}
+
+function createContributionHistory(
+  reference: string,
+  currentStatus: MemberStatus,
+  amount: number,
+  confirmedOn?: string
+): ContributionHistoryItem[] {
+  return HISTORY_MONTHS.map((month, index) => {
+    if (month !== 'November') {
+      return {
+        month,
+        status: 'Paid',
+        amount,
+        confirmedOn: HISTORY_CONFIRMED_DATES[index],
+        reference,
+      };
+    }
+
+    const status = statusForMemberStatus(currentStatus);
+    return {
+      month,
+      status,
+      amount,
+      confirmedOn: currentStatus === 'paid' ? confirmedOn : undefined,
+      reference: currentStatus === 'paid' ? reference : undefined,
+    };
+  });
+}
+
+function createTimelineEntry(
+  title: string,
+  detail: string,
+  channel: LeaderTimelineItem['channel'],
+  tone: LeaderTimelineItem['tone'],
+  memberId?: string,
+  date = CURRENT_CONFIRMATION_DATE
+): LeaderTimelineItem {
+  return {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    date,
+    title,
+    detail,
+    channel,
+    tone,
+    memberId,
+  };
+}
+
+function appendTimeline(group: DemoGroup, item: LeaderTimelineItem): DemoGroup {
+  return {
+    ...group,
+    leaderTimeline: [...group.leaderTimeline, item],
+  };
+}
+
+function createMemberRecord(
+  group: DemoGroup,
+  name: string,
+  amount: number,
+  method: PaymentMethod
+): Member {
+  const index = group.members.length + 1;
+  const reference = makeReference(group.messageReferencePrefix, name, index);
+
+  return {
+    id: `member-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    name,
+    role: 'Member',
+    phone: makePhone(index),
+    reference,
+    amount,
+    status: 'waiting',
+    lastPaymentMethod: method,
+    history: createContributionHistory(reference, 'waiting', amount),
+    reminderCount: 0,
+    note: 'Added by the leader',
+  };
 }
 
 function updateMemberStatus(
@@ -195,7 +313,8 @@ function updateMemberStatus(
   memberId: string,
   nextStatus: Member['status'],
   confirmedOn: string,
-  paymentReference: string
+  paymentReference: string,
+  paymentMethod?: PaymentMethod
 ): DemoGroup {
   return {
     ...group,
@@ -208,15 +327,12 @@ function updateMemberStatus(
         ...member,
         status: nextStatus,
         lastPaymentDate: confirmedOn,
-        history: member.history.map((item) =>
-          item.month === 'November'
-            ? {
-                ...item,
-                status: statusForMember({ ...member, status: nextStatus }),
-                confirmedOn: nextStatus === 'paid' ? confirmedOn : undefined,
-                reference: nextStatus === 'paid' ? paymentReference : undefined,
-              }
-            : item
+        lastPaymentMethod: nextStatus === 'paid' ? paymentMethod ?? member.lastPaymentMethod : member.lastPaymentMethod,
+        history: createContributionHistory(
+          paymentReference,
+          nextStatus,
+          member.amount,
+          confirmedOn
         ),
       };
     }),
@@ -227,7 +343,8 @@ function updatePaymentStatus(
   group: DemoGroup,
   paymentId: string,
   memberId: string,
-  evidenceId?: string
+  evidenceId?: string,
+  method?: PaymentMethod
 ): DemoGroup {
   return {
     ...group,
@@ -237,6 +354,7 @@ function updatePaymentStatus(
             ...payment,
             status: 'matched',
             memberId,
+            method: method ?? payment.method,
             evidenceId: evidenceId ?? payment.evidenceId,
           }
         : payment
@@ -375,6 +493,181 @@ function reducer(state: DemoState, action: Action): DemoState {
         publicMemberId: group.memberLinkMemberId,
       };
     }
+    case 'ADD_MEMBER': {
+      const member = createMemberRecord(state.group, action.draft.name.trim(), action.draft.amount, action.draft.method);
+      const nextGroup = appendTimeline(
+        {
+          ...state.group,
+          members: [...state.group.members, member],
+          expectedThisMonth: state.group.expectedThisMonth + action.draft.amount,
+        },
+        createTimelineEntry(
+          `${member.name} added`,
+          `The leader added ${member.reference} and set the record to follow the existing group rules.`,
+          'Ledger',
+          'neutral',
+          member.id
+        )
+      );
+
+      return {
+        ...state,
+        group: nextGroup,
+        selectedMemberId: member.id,
+        toast: {
+          id: Date.now(),
+          message: 'Member added.',
+          tone: 'success',
+        },
+      };
+    }
+    case 'REMOVE_MEMBER': {
+      const member = state.group.members.find((item) => item.id === action.memberId);
+      if (!member || member.id === state.group.treasurerMemberId) {
+        return state;
+      }
+
+      const remainingMembers = state.group.members.filter((item) => item.id !== action.memberId);
+      const nextDisputes = state.group.disputes.filter((item) => item.memberId !== action.memberId);
+      const nextPayments = state.group.payments.filter(
+        (payment) => payment.memberId !== action.memberId && payment.suggestedMemberId !== action.memberId
+      );
+      const fallbackMemberId = remainingMembers[0]?.id ?? '';
+
+      const nextGroup = appendTimeline(
+        {
+          ...state.group,
+          members: remainingMembers,
+          disputes: nextDisputes,
+          payments: nextPayments,
+          expectedThisMonth: Math.max(state.group.expectedThisMonth - member.amount, 0),
+        },
+        createTimelineEntry(
+          `${member.name} removed`,
+          `The leader removed ${member.reference} from the list.`,
+          'Ledger',
+          'warning',
+          member.id
+        )
+      );
+
+      return {
+        ...state,
+        group: nextGroup,
+        selectedMemberId: state.selectedMemberId === member.id ? fallbackMemberId : state.selectedMemberId,
+        publicMemberId: state.publicMemberId === member.id ? fallbackMemberId : state.publicMemberId,
+        selectedDisputeId: nextDisputes[0]?.id ?? '',
+        toast: {
+          id: Date.now(),
+          message: 'Member removed.',
+          tone: 'warning',
+        },
+      };
+    }
+    case 'MARK_MEMBER_PAID': {
+      const member = state.group.members.find((item) => item.id === action.memberId);
+      if (!member) {
+        return state;
+      }
+
+      const confirmedOn = CURRENT_CONFIRMATION_DATE;
+      const nextGroupWithMember = updateMemberStatus(
+        state.group,
+        member.id,
+        'paid',
+        confirmedOn,
+        member.reference,
+        action.method
+      );
+      const pendingPayment = nextGroupWithMember.payments.find(
+        (payment) =>
+          payment.status === 'pending' &&
+          (payment.suggestedMemberId === member.id ||
+            payment.memberId === member.id ||
+            payment.reference === member.reference)
+      );
+
+      const withPayment =
+        pendingPayment && pendingPayment.id
+          ? updatePaymentStatus(
+              nextGroupWithMember,
+              pendingPayment.id,
+              member.id,
+              getPaymentEvidenceId(nextGroupWithMember),
+              action.method
+            )
+          : {
+              ...nextGroupWithMember,
+              payments: [
+                {
+                  id: `manual-payment-${member.id}-${Date.now()}`,
+                  amount: member.amount,
+                  reference: member.reference,
+                  date: confirmedOn,
+                  source: `${action.method} confirmation`,
+                  bank: state.group.treasuryBank,
+                  status: 'matched' as const,
+                  memberId: member.id,
+                  method: action.method,
+                } satisfies PaymentEvent,
+                ...nextGroupWithMember.payments,
+              ],
+            };
+
+      const nextGroup = appendTimeline(
+        withPayment,
+        createTimelineEntry(
+          `${member.name} confirmed`,
+          `The leader logged ${action.method} and sent the WhatsApp acknowledgement.`,
+          'WhatsApp',
+          'success',
+          member.id
+        )
+      );
+
+      return {
+        ...state,
+        group: nextGroup,
+        selectedMemberId: member.id,
+        toast: {
+          id: Date.now(),
+          message: 'Payment confirmed.',
+          tone: 'success',
+        },
+      };
+    }
+    case 'SEND_REMINDER': {
+      const member = state.group.members.find((item) => item.id === action.memberId);
+      if (!member) {
+        return state;
+      }
+
+      const nextGroup = appendTimeline(
+        {
+          ...state.group,
+          members: state.group.members.map((item) =>
+            item.id === member.id ? { ...item, reminderCount: item.reminderCount + 1 } : item
+          ),
+        },
+        createTimelineEntry(
+          `${member.name} reminder sent`,
+          `A WhatsApp reminder was queued for ${member.reference}.`,
+          'WhatsApp',
+          'warning',
+          member.id
+        )
+      );
+
+      return {
+        ...state,
+        group: nextGroup,
+        toast: {
+          id: Date.now(),
+          message: 'Reminder sent.',
+          tone: 'neutral',
+        },
+      };
+    }
     case 'RAISE_DISPUTE': {
       const targetMemberId = action.memberId ?? state.session?.memberId ?? state.publicMemberId;
       const existingDispute = state.group.disputes.find((dispute) => dispute.memberId === targetMemberId);
@@ -419,14 +712,30 @@ function reducer(state: DemoState, action: Action): DemoState {
       }
 
       const memberId = getMemberIdForPayment(state.group, pending);
-      const nextGroup = updateEvidenceByKeyword(
-        updateMemberStatus(state.group, memberId, 'paid', '14 Nov', pending.reference),
+      const nextGroupWithMember = updateEvidenceByKeyword(
+        updateMemberStatus(state.group, memberId, 'paid', CURRENT_CONFIRMATION_DATE, pending.reference, pending.method),
         'payment'
+      );
+      const nextGroup = appendTimeline(
+        updatePaymentStatus(
+          nextGroupWithMember,
+          pending.id,
+          memberId,
+          getPaymentEvidenceId(nextGroupWithMember),
+          pending.method
+        ),
+        createTimelineEntry(
+          `${getMemberById(state.group, memberId)?.name ?? 'Member'} matched`,
+          'A bank notification was matched to the ledger and saved by the leader.',
+          'Bank',
+          'success',
+          memberId
+        )
       );
 
       return {
         ...state,
-        group: updatePaymentStatus(nextGroup, pending.id, memberId, getPaymentEvidenceId(nextGroup)),
+        group: nextGroup,
         selectedMemberId: memberId,
         toast: {
           id: Date.now(),
@@ -639,8 +948,13 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       dispatch({
         type: 'SET_TOAST',
         toast: { id: Date.now(), message, tone },
-      }),
+    }),
     clearToast: () => dispatch({ type: 'SET_TOAST', toast: null }),
+    addMember: (draft) => dispatch({ type: 'ADD_MEMBER', draft }),
+    removeMember: (memberId) => dispatch({ type: 'REMOVE_MEMBER', memberId }),
+    markMemberPaid: (memberId, method) =>
+      dispatch({ type: 'MARK_MEMBER_PAID', memberId, method }),
+    sendReminder: (memberId) => dispatch({ type: 'SEND_REMINDER', memberId }),
     raiseDispute: (memberId) => dispatch({ type: 'RAISE_DISPUTE', memberId }),
     matchPayment: () => dispatch({ type: 'MATCH_PAYMENT' }),
     submitPayoutRequest: () => dispatch({ type: 'SUBMIT_PAYOUT_REQUEST' }),

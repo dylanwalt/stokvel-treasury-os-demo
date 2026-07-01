@@ -8,7 +8,7 @@ function cn(...classes: Array<string | false | undefined | null>): string {
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(15,118,110,0.16),_transparent_55%),linear-gradient(180deg,_#faf7ed_0%,_#f3ead7_100%)] px-0 md:px-6 md:py-6">
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(183,255,42,0.20),_transparent_34%),radial-gradient(circle_at_top_right,_rgba(255,212,0,0.14),_transparent_28%),linear-gradient(180deg,_#0d100d_0%,_#060806_100%)] px-0 md:px-6 md:py-6">
       <div className="mx-auto max-w-[430px] md:max-w-[470px]">
         <MobileFrame>{children}</MobileFrame>
       </div>
@@ -18,7 +18,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 export function MobileFrame({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-[100svh] flex-col overflow-hidden bg-background text-text shadow-frame md:min-h-[calc(100vh-3rem)] md:rounded-[34px] md:border md:border-border/80">
+    <div className="flex min-h-[100svh] flex-col overflow-hidden bg-background text-text shadow-frame md:min-h-[calc(100vh-3rem)] md:rounded-[34px] md:border md:border-border/80 md:shadow-[0_30px_90px_rgba(0,0,0,0.45)]">
       {children}
     </div>
   );
@@ -53,7 +53,7 @@ export function Header({
           <button
             type="button"
             onClick={onHelp}
-            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-white px-4 py-2 text-xs font-semibold text-primary shadow-sm transition active:scale-[0.98]"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-primary/30 bg-surface px-4 py-2 text-xs font-semibold text-primary shadow-sm transition active:scale-[0.98]"
           >
             Help
           </button>
@@ -71,7 +71,7 @@ export function SectionCard({
   className?: string;
 }) {
   return (
-    <section className={cn('rounded-3xl border border-border bg-surface p-4 shadow-soft', className)}>
+    <section className={cn('rounded-3xl border border-border/90 bg-surface p-4 shadow-soft', className)}>
       {children}
     </section>
   );
@@ -79,7 +79,7 @@ export function SectionCard({
 
 export function TrustNotice({ children }: { children: ReactNode }) {
   return (
-    <SectionCard className="border-primary/15 bg-white/90">
+    <SectionCard className="border-primary/20 bg-surface/90">
       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
         Trust note
       </p>
@@ -104,14 +104,22 @@ export function StatusChip({
     value.includes('completed') ||
     value.includes('resolved') ||
     value.includes('live')
-      ? 'bg-success/10 text-success border-success/20'
+      ? 'bg-success/10 text-success border-success/30'
       : value.includes('waiting') ||
         value.includes('not yet confirmed') ||
         value.includes('pending') ||
         value.includes('draft') ||
-        value.includes('open')
-        ? 'bg-warning/10 text-warning border-warning/20'
-        : 'bg-danger/10 text-danger border-danger/20';
+        value.includes('open') ||
+        value.includes('scheduled') ||
+        value.includes('queued') ||
+        value.includes('follow up')
+        ? 'bg-warning/10 text-warning border-warning/30'
+        : value.includes('grocery') ||
+            value.includes('savings') ||
+            value.includes('funeral') ||
+            value.includes('neutral')
+          ? 'bg-primary/10 text-primary border-primary/30'
+          : 'bg-danger/10 text-danger border-danger/30';
 
   return (
     <span
@@ -144,7 +152,7 @@ export function MoneyCard({
         ? 'border-warning/20 bg-warning/10'
         : tone === 'danger'
           ? 'border-danger/20 bg-danger/10'
-          : 'border-primary/15 bg-white';
+          : 'border-primary/20 bg-surface';
 
   return (
     <SectionCard className={cn('overflow-hidden', toneClass)}>
@@ -210,7 +218,7 @@ export function PrimaryButton({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'inline-flex min-h-11 items-center justify-center rounded-2xl bg-primary px-4 py-3 text-sm font-semibold text-white shadow-sm transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex min-h-11 items-center justify-center rounded-2xl bg-primary px-4 py-3 text-sm font-semibold text-black shadow-sm transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50',
         className
       )}
     >
@@ -238,7 +246,7 @@ export function SecondaryButton({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'inline-flex min-h-11 items-center justify-center rounded-2xl border border-border bg-white px-4 py-3 text-sm font-semibold text-text transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex min-h-11 items-center justify-center rounded-2xl border border-border bg-surface px-4 py-3 text-sm font-semibold text-text transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50',
         className
       )}
     >
@@ -266,10 +274,10 @@ export function ProgressStepper({
             className={cn(
               'min-w-[7rem] rounded-2xl border px-3 py-2 text-xs leading-5',
               active
-                ? 'border-primary bg-primary text-white'
+                ? 'border-primary bg-primary text-black'
                 : complete
                   ? 'border-success/20 bg-success/10 text-success'
-                  : 'border-border bg-white text-mutedText'
+                  : 'border-border bg-surface text-mutedText'
             )}
           >
             <p className="font-semibold uppercase tracking-[0.16em]">Step {index + 1}</p>
@@ -295,7 +303,7 @@ export function MemberRow({
       type="button"
       onClick={onClick}
       className={cn(
-        'flex w-full items-start justify-between gap-3 rounded-2xl border border-border bg-white px-4 py-3 text-left transition active:scale-[0.99]',
+        'flex w-full items-start justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left transition active:scale-[0.99]',
         compact ? 'min-h-[66px]' : 'min-h-[78px]'
       )}
     >
@@ -327,8 +335,8 @@ export function EvidenceItemRow({
   onClick?: () => void;
 }) {
   const content = (
-    <div className="flex items-start gap-3 rounded-2xl border border-border bg-white px-4 py-3">
-      <div className="mt-0.5 h-9 w-9 rounded-2xl bg-primary/10" />
+    <div className="flex items-start gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
+      <div className="mt-0.5 h-9 w-9 rounded-2xl bg-primary/15" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-3">
           <p className="truncate font-semibold text-text">{item.title}</p>
@@ -368,7 +376,7 @@ export function BottomNav({
   ];
 
   return (
-    <nav className="border-t border-border bg-white/95 px-2 py-2 backdrop-blur">
+    <nav className="border-t border-border bg-surface/95 px-2 py-2 backdrop-blur">
       <div className="grid grid-cols-3 gap-2">
         {items.map((item) => {
           const active = current === item.screen;
@@ -380,11 +388,11 @@ export function BottomNav({
               onClick={() => onSelect(item.screen)}
               className={cn(
                 'min-h-14 rounded-2xl px-3 py-2 text-left transition active:scale-[0.99]',
-                active ? 'bg-primary text-white' : 'bg-background text-text'
+                active ? 'bg-primary text-black' : 'bg-background text-text'
               )}
             >
               <p className="text-sm font-semibold">{item.label}</p>
-              <p className={cn('mt-0.5 text-[11px] leading-4', active ? 'text-white/85' : 'text-mutedText')}>
+            <p className={cn('mt-0.5 text-[11px] leading-4', active ? 'text-black/80' : 'text-mutedText')}>
                 {item.subtitle}
               </p>
             </button>
@@ -402,10 +410,10 @@ export function ToastBanner({ toast }: { toast: ToastState | null }) {
 
   const toneClass =
     toast.tone === 'success'
-      ? 'border-success/20 bg-success text-white'
+      ? 'border-success/20 bg-success text-black'
       : toast.tone === 'warning'
-        ? 'border-warning/20 bg-warning text-white'
-        : 'border-primary/20 bg-primary text-white';
+        ? 'border-warning/20 bg-warning text-black'
+        : 'border-primary/20 bg-primary text-black';
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-20 z-40 px-4 md:bottom-8">
@@ -440,7 +448,7 @@ export function HelpModal({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-11 items-center justify-center rounded-full border border-border bg-white px-4 py-2 text-xs font-semibold text-text"
+            className="inline-flex min-h-11 items-center justify-center rounded-full border border-border bg-background px-4 py-2 text-xs font-semibold text-text"
           >
             Close
           </button>

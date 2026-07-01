@@ -1,4 +1,4 @@
-import type { ContributionHistoryItem, Member, MemberStatus } from '../types';
+import type { ContributionHistoryItem, Member, MemberStatus, PaymentMethod } from '../types';
 
 interface MemberBlueprint {
   id: string;
@@ -6,6 +6,7 @@ interface MemberBlueprint {
   role: string;
   status: MemberStatus;
   lastPaymentDate?: string;
+  lastPaymentMethod?: PaymentMethod;
   note?: string;
   reminderCount?: number;
 }
@@ -68,6 +69,7 @@ function buildMember(
   amount: number
 ): Member {
   const reference = makeReference(groupPrefix, blueprint.name, index);
+  const lastPaymentMethod = blueprint.lastPaymentMethod ?? (blueprint.status === 'paid' ? 'cash' : undefined);
 
   return {
     id: blueprint.id,
@@ -78,6 +80,7 @@ function buildMember(
     amount,
     status: blueprint.status,
     lastPaymentDate: blueprint.lastPaymentDate,
+    lastPaymentMethod,
     history: makeHistory(reference, blueprint.status, blueprint.lastPaymentDate, amount),
     reminderCount: blueprint.reminderCount ?? (blueprint.status === 'waiting' ? 1 : 0),
     note: blueprint.note,
@@ -274,10 +277,82 @@ const rotatingBlueprints: MemberBlueprint[] = [
   },
 ];
 
+const funeralBlueprints: MemberBlueprint[] = [
+  {
+    id: 'fun-nomsa',
+    name: 'Nomsa Mokoena',
+    role: 'Treasurer',
+    status: 'paid',
+    lastPaymentDate: '12 Nov',
+    lastPaymentMethod: 'eft',
+  },
+  {
+    id: 'fun-thabo',
+    name: 'Thabo Mokoena',
+    role: 'Chairperson',
+    status: 'paid',
+    lastPaymentDate: '11 Nov',
+    lastPaymentMethod: 'cash',
+  },
+  {
+    id: 'fun-zanele',
+    name: 'Zanele Dlamini',
+    role: 'Secretary',
+    status: 'waiting',
+    lastPaymentMethod: 'e-wallet',
+    note: 'Waiting for confirmation',
+  },
+  {
+    id: 'fun-lerato',
+    name: 'Lerato Khumalo',
+    role: 'Member',
+    status: 'paid',
+    lastPaymentDate: '10 Nov',
+    lastPaymentMethod: 'e-wallet',
+  },
+  {
+    id: 'fun-palesa',
+    name: 'Palesa Maseko',
+    role: 'Member',
+    status: 'paid',
+    lastPaymentDate: '9 Nov',
+    lastPaymentMethod: 'cash',
+  },
+  {
+    id: 'fun-kabelo',
+    name: 'Kabelo Jacobs',
+    role: 'Member',
+    status: 'waiting',
+    lastPaymentMethod: 'eft',
+    note: 'Cash and EFT accepted',
+  },
+  {
+    id: 'fun-ayanda',
+    name: 'Ayanda Gasa',
+    role: 'Member',
+    status: 'paid',
+    lastPaymentDate: '7 Nov',
+    lastPaymentMethod: 'cash',
+  },
+  {
+    id: 'fun-sandile',
+    name: 'Sandile Khumalo',
+    role: 'Member',
+    status: 'arrears',
+    lastPaymentDate: '28 Oct',
+    lastPaymentMethod: 'cash',
+    note: 'Cover lapse needs follow-up',
+  },
+];
+
 export const groceryMembers = groceryBlueprints.map((blueprint, index) =>
   buildMember('GRP0042', blueprint, index + 1, 500)
 );
 
 export const rotatingMembers = rotatingBlueprints.map((blueprint, index) =>
   buildMember('GRP0177', blueprint, index + 1, 1000)
+);
+
+export const funeralMembers = funeralBlueprints.map((blueprint, index) =>
+  buildMember('GRP0601', blueprint, index + 1, 750)
 );

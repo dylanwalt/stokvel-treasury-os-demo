@@ -55,3 +55,31 @@ export const rotatingPayout: PayoutRequest = {
   requestedBy: 'Nomsa Mokoena',
   requestDate: '14 Nov',
 };
+
+export const funeralPayout: PayoutRequest = {
+  id: 'funeral-cover-payout',
+  title: 'Funeral cover payout',
+  amount: 4500,
+  recipient: 'Dignity Funeral Home',
+  status: 'draft',
+  requiredApprovals: ['Chairperson', 'Secretary'],
+  approvals: [
+    {
+      role: 'Chairperson',
+      name: 'Thabo Mokoena',
+      status: 'pending',
+    },
+    {
+      role: 'Secretary',
+      name: 'Zanele Dlamini',
+      status: 'pending',
+    },
+  ],
+  evidenceIds: [
+    'funeral-evidence-payout-request',
+    'funeral-evidence-payout-authorised',
+    'funeral-evidence-payout-completed',
+  ],
+  requestedBy: 'Nomsa Mokoena',
+  requestDate: '14 Nov',
+};

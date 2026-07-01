@@ -1,5 +1,5 @@
-import type { PaymentEvent } from '../types';
-import { groceryMembers, rotatingMembers } from './demoMembers';
+import type { PaymentEvent, PaymentMethod } from '../types';
+import { funeralMembers, groceryMembers, rotatingMembers } from './demoMembers';
 
 function matchedPayment(
   id: string,
@@ -8,7 +8,8 @@ function matchedPayment(
   reference: string,
   date: string,
   bank: string,
-  evidenceId: string
+  evidenceId: string,
+  method?: PaymentMethod
 ): PaymentEvent {
   return {
     id,
@@ -20,6 +21,7 @@ function matchedPayment(
     bank,
     status: 'matched',
     evidenceId,
+    method,
   };
 }
 
@@ -31,7 +33,8 @@ function pendingPayment(
   bank: string,
   suggestedMemberId: string,
   confidence: string,
-  note: string
+  note: string,
+  method?: PaymentMethod
 ): PaymentEvent {
   return {
     id,
@@ -44,6 +47,7 @@ function pendingPayment(
     suggestedMemberId,
     confidence,
     note,
+    method,
   };
 }
 
@@ -58,7 +62,8 @@ export const groceryPayments: PaymentEvent[] = [
       member.reference,
       member.lastPaymentDate ?? '14 Nov',
       'Standard Bank',
-      'evidence-payment-matched'
+      'evidence-payment-matched',
+      member.lastPaymentMethod
     )
   ),
   pendingPayment(
@@ -69,7 +74,8 @@ export const groceryPayments: PaymentEvent[] = [
     'Standard Bank',
     'thabo',
     'Best suggestion',
-    'Payment received and waiting for one-tap confirmation.'
+    'Payment received and waiting for one-tap confirmation.',
+    'eft'
   ),
   pendingPayment(
     'grocery-payment-nomsa',
@@ -79,7 +85,8 @@ export const groceryPayments: PaymentEvent[] = [
     'Standard Bank',
     'nomsa',
     'Best suggestion',
-    'Reference was shortened before it reached the ledger.'
+    'Reference was shortened before it reached the ledger.',
+    'cash'
   ),
 ];
 
@@ -94,7 +101,8 @@ export const rotatingPayments: PaymentEvent[] = [
       member.reference,
       member.lastPaymentDate ?? '14 Nov',
       'Capitec',
-      `rotating-evidence-${index + 1}`
+      `rotating-evidence-${index + 1}`,
+      member.lastPaymentMethod
     )
   ),
   pendingPayment(
@@ -105,6 +113,35 @@ export const rotatingPayments: PaymentEvent[] = [
     'Capitec',
     'rot-sandile',
     'Best suggestion',
-    'Waiting for confirmation from the rotating club line.'
+    'Waiting for confirmation from the rotating club line.',
+    'eft'
+  ),
+];
+
+const funeralPaidMembers = funeralMembers.filter((member) => member.status === 'paid');
+
+export const funeralPayments: PaymentEvent[] = [
+  ...funeralPaidMembers.map((member, index) =>
+    matchedPayment(
+      `funeral-payment-${member.id}`,
+      member.id,
+      member.amount,
+      member.reference,
+      member.lastPaymentDate ?? '14 Nov',
+      'FNB',
+      `funeral-evidence-${index + 1}`,
+      member.lastPaymentMethod
+    )
+  ),
+  pendingPayment(
+    'funeral-payment-zanele',
+    750,
+    'GRP0601ZAN003',
+    '14 Nov',
+    'FNB',
+    'fun-zanele',
+    'Best suggestion',
+    'Waiting for the WhatsApp confirmation from the secretary.',
+    'e-wallet'
   ),
 ];

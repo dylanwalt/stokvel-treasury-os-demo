@@ -39,3 +39,23 @@ export const rotatingDisputes: Dispute[] = [
     updatedAt: '13 Nov',
   },
 ];
+
+export const funeralDisputes: Dispute[] = [
+  {
+    id: 'funeral-dispute-cover',
+    memberId: 'fun-kabelo',
+    title: 'Cover amount question',
+    memberName: 'Kabelo Jacobs',
+    claim: 'I want to know whether my payment was logged before the policy deadline.',
+    systemNote: 'The leader still needs to confirm the cash slip.',
+    evidence: ['WhatsApp message screenshot', 'Cash slip photo', 'Group rule excerpt'],
+    treasurerResponse: 'We are checking the ledger and the cash confirmation from the leader.',
+    resolution: 'Cover will be confirmed once the leader approves the record',
+    status: 'open',
+    acknowledgements: {
+      member: false,
+      treasurer: false,
+    },
+    updatedAt: '14 Nov',
+  },
+];

@@ -1,8 +1,8 @@
-import { groceryMembers, rotatingMembers } from './demoMembers';
-import { groceryPayments, rotatingPayments } from './demoPayments';
-import { groceryPayout, rotatingPayout } from './demoPayouts';
-import { groceryDisputes, rotatingDisputes } from './demoDisputes';
-import { groceryEvidence, rotatingEvidence } from './demoEvidence';
+import { funeralMembers, groceryMembers, rotatingMembers } from './demoMembers';
+import { funeralPayments, groceryPayments, rotatingPayments } from './demoPayments';
+import { funeralPayout, groceryPayout, rotatingPayout } from './demoPayouts';
+import { funeralDisputes, groceryDisputes, rotatingDisputes } from './demoDisputes';
+import { funeralEvidence, groceryEvidence, rotatingEvidence } from './demoEvidence';
 import type { DemoGroup } from '../types';
 
 export const groceryDemoGroup: DemoGroup = {
@@ -24,7 +24,58 @@ export const groceryDemoGroup: DemoGroup = {
   payout: groceryPayout,
   disputes: groceryDisputes,
   evidence: groceryEvidence,
-  groupNote: 'Money stays in your bank.',
+  groupNote: 'The leader records payments; the app never holds the money.',
+  leaderTimeline: [
+    {
+      id: 'grocery-timeline-reminder',
+      date: '20 Nov',
+      title: 'WhatsApp reminder queued',
+      detail: 'R500 is due from each member before the month closes.',
+      channel: 'WhatsApp',
+      tone: 'warning',
+    },
+    {
+      id: 'grocery-timeline-ledger',
+      date: '25 Nov',
+      title: 'Cash and EFT slips checked',
+      detail: 'Nomsa confirms each payment by hand and keeps the group record clean.',
+      channel: 'Ledger',
+      tone: 'neutral',
+    },
+    {
+      id: 'grocery-timeline-thabo',
+      date: '25 Nov',
+      title: 'Thabo confirmed by WhatsApp',
+      detail: 'The leader acknowledged the payment after choosing Thabo in the ledger.',
+      channel: 'WhatsApp',
+      tone: 'success',
+      memberId: 'thabo',
+    },
+    {
+      id: 'grocery-timeline-themba',
+      date: '26 Nov',
+      title: 'Themba follow-up sent',
+      detail: 'One member still owes money, so the reminder stays visible on the timeline.',
+      channel: 'WhatsApp',
+      tone: 'warning',
+      memberId: 'themba',
+    },
+    {
+      id: 'grocery-timeline-summary',
+      date: '30 Nov',
+      title: 'Monthly summary saved',
+      detail: 'The leader can see what is collected, what is short, and what comes next.',
+      channel: 'Ledger',
+      tone: 'neutral',
+    },
+  ],
+  shortfallPlaybook: [
+    'Carry the balance into next month',
+    'Send a WhatsApp reminder to the missing member',
+    'Mark the member in arrears',
+    'Let the group vote on the next step',
+    'Move the payout to the following round',
+  ],
   treasurerMemberId: 'nomsa',
   signatoryMemberIds: ['zanele', 'lerato'],
   memberLinkMemberId: 'thabo',
@@ -49,13 +100,140 @@ export const rotatingDemoGroup: DemoGroup = {
   payout: rotatingPayout,
   disputes: rotatingDisputes,
   evidence: rotatingEvidence,
-  groupNote: 'Money stays in your bank.',
+  groupNote: 'The leader confirms every payment manually and keeps the circle on track.',
+  leaderTimeline: [
+    {
+      id: 'rotating-timeline-reminder',
+      date: '05 Nov',
+      title: 'WhatsApp reminder queued',
+      detail: 'R1,000 is due before the rotating turn closes.',
+      channel: 'WhatsApp',
+      tone: 'warning',
+    },
+    {
+      id: 'rotating-timeline-ledger',
+      date: '05 Nov',
+      title: 'Ledger confirmed manually',
+      detail: 'Every EFT, cash note, and e-wallet transfer gets checked by the leader.',
+      channel: 'Ledger',
+      tone: 'neutral',
+    },
+    {
+      id: 'rotating-timeline-lerato',
+      date: '06 Nov',
+      title: 'Lerato confirmed',
+      detail: 'The leader sent the acknowledgement message back to Lerato.',
+      channel: 'WhatsApp',
+      tone: 'success',
+      memberId: 'rot-lerato',
+    },
+    {
+      id: 'rotating-timeline-sandile',
+      date: '07 Nov',
+      title: 'Sandile still pending',
+      detail: 'One EFT is still missing and the reminder stays in the queue.',
+      channel: 'WhatsApp',
+      tone: 'warning',
+      memberId: 'rot-sandile',
+    },
+    {
+      id: 'rotating-timeline-summary',
+      date: '12 Nov',
+      title: 'Cycle summary saved',
+      detail: 'The next turn stays visible so the leader can keep the order clear.',
+      channel: 'Ledger',
+      tone: 'neutral',
+    },
+  ],
+  shortfallPlaybook: [
+    'Carry the balance forward to the next round',
+    'Follow up on WhatsApp before the next turn',
+    'Move the missed member to arrears',
+    'Pause the pool until the balance clears',
+    'Reorder the turn if the group agrees',
+  ],
   treasurerMemberId: 'rot-nomsa',
   signatoryMemberIds: ['rot-zanele', 'rot-thabo'],
   memberLinkMemberId: 'rot-lerato',
 };
 
+export const funeralDemoGroup: DemoGroup = {
+  id: 'grp-0601',
+  name: 'Soweto Funeral Support',
+  type: 'funeral',
+  month: 'November',
+  monthlyContribution: 750,
+  dueDay: 10,
+  treasuryBank: 'FNB',
+  treasuryBranch: '250655',
+  treasuryAccountNumber: '404 404 060',
+  expectedThisMonth: 6000,
+  nextEvent: 'Funeral cover renewal',
+  messageReferencePrefix: 'GRP0601',
+  treasuryContact: 'Nomsa Mokoena',
+  members: funeralMembers,
+  payments: funeralPayments,
+  payout: funeralPayout,
+  disputes: funeralDisputes,
+  evidence: funeralEvidence,
+  groupNote: 'Funeral cover stays with the group bank. The leader only records confirmations.',
+  leaderTimeline: [
+    {
+      id: 'funeral-timeline-reminder',
+      date: '10 Nov',
+      title: 'Cover reminder sent',
+      detail: 'WhatsApp keeps the group current before the funeral cover deadline.',
+      channel: 'WhatsApp',
+      tone: 'warning',
+    },
+    {
+      id: 'funeral-timeline-ledger',
+      date: '12 Nov',
+      title: 'Cash slips checked',
+      detail: 'The leader logs every cash payment manually and keeps the record simple.',
+      channel: 'Ledger',
+      tone: 'neutral',
+    },
+    {
+      id: 'funeral-timeline-zanele',
+      date: '14 Nov',
+      title: 'Zanele still needs confirmation',
+      detail: 'The secretary is waiting for the WhatsApp acknowledgement from the leader.',
+      channel: 'WhatsApp',
+      tone: 'warning',
+      memberId: 'fun-zanele',
+    },
+    {
+      id: 'funeral-timeline-payout',
+      date: '14 Nov',
+      title: 'Payout request drafted',
+      detail: 'The cover request is ready for review without the app holding the funds.',
+      channel: 'Bank',
+      tone: 'neutral',
+    },
+    {
+      id: 'funeral-timeline-summary',
+      date: '16 Nov',
+      title: 'Family support summary ready',
+      detail: 'The leader can see what is ready, what is short, and what still needs follow-up.',
+      channel: 'Ledger',
+      tone: 'success',
+    },
+  ],
+  shortfallPlaybook: [
+    'Protect the cover first',
+    'Chase the missing member on WhatsApp',
+    'Mark the member in arrears',
+    'Pause the payout until the balance clears',
+    'Raise the issue at the group meeting',
+  ],
+  treasurerMemberId: 'fun-nomsa',
+  signatoryMemberIds: ['fun-thabo', 'fun-zanele'],
+  memberLinkMemberId: 'fun-lerato',
+};
+
 export const groupPresets = {
   grocery: groceryDemoGroup,
   rotating: rotatingDemoGroup,
+  funeral: funeralDemoGroup,
 } as const;
